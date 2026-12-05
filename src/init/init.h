@@ -27,6 +27,6 @@ void software_reset_external_devices(void);
 uint16_t do_something_in_MCU(void);
 
 // init dip
-void init_DIP(void);
+void init_external_devices(void);
 
 #endif

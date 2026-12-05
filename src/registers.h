@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 #define ONEBIT(x) (uint8_t)(0x1 << (x))
+#define true (1)
+#define false (0)
 
 #define MAKE_REG(reg_addr) (*(volatile __xdata unsigned char *)(reg_addr))
 
@@ -52,7 +54,25 @@
 
 // SFRs (standard 8051)
 __sfr __at(0x80) P0;
+__sbit __at(0x80) P00;
+__sbit __at(0x81) P01;
+__sbit __at(0x82) P02;
+__sbit __at(0x83) P03;
+__sbit __at(0x84) P04;
+__sbit __at(0x85) P05;
+__sbit __at(0x86) P06; // green led
+__sbit __at(0x87) P07; // orange led
+
 __sfr __at(0x90) P1;
+__sbit __at(0x90) P10;
+__sbit __at(0x91) P11;
+__sbit __at(0x92) P12;
+__sbit __at(0x93) P13;
+__sbit __at(0x94) P14;
+__sbit __at(0x95) P15;
+__sbit __at(0x96) P16;
+__sbit __at(0x97) P17; // power key
+
 __sfr __at(0xA0) P2;
 __sfr __at(0xB0) P3; // P3.5 = flash bank select (A16)
 __sfr __at(0xA8) IE;
@@ -116,11 +136,29 @@ static void reg_write16(uint8_t reg, uint16_t val){
     SC[reg] = val;
     SC[reg + 1] = (val >> 8);
 }
+static void reg_write24(uint8_t reg, uint32_t val){
+    SC[reg] = val;
+    SC[reg + 1] = (val >> 8);
+    SC[reg + 2] = (val >> 16);
+}
+static void reg_write32(uint8_t reg, uint32_t val){
+    SC[reg] = val;
+    SC[reg + 1] = (val >> 8);
+    SC[reg + 2] = (val >> 16);
+    SC[reg + 3] = (val >> 24);
+}
+
 static uint8_t reg_read(uint8_t reg){ 
     return SC[reg];
 }
 static uint16_t reg_read16(uint8_t reg){ 
     return (uint16_t)SC[reg] | ((uint16_t)SC[reg + 1] << 8);
+}
+static uint32_t reg_read24(uint8_t reg){ 
+    return (uint32_t)SC[reg] | ((uint32_t)SC[reg + 1] << 8) | ((uint32_t)SC[reg + 2] << 16);
+}
+static uint32_t reg_read32(uint8_t reg){ 
+    return (uint32_t)SC[reg] | ((uint32_t)SC[reg + 1] << 8) | ((uint32_t)SC[reg + 2] << 16) | ((uint32_t)SC[reg + 3] << 24);
 }
 
 __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
@@ -129,6 +167,37 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 
 // BANK 0 - DIP
 #define DIP_DBFC (0x01) // double buffer control
+
+#define DIP_ISELECT (0x02) // input select
+#define DIP_ISELECT_ISEL_MASK    (0b00000011) // video input select
+#define DIP_ISELECT_ISEL_ANALOG1 (0b00000000)
+#define DIP_ISELECT_ISEL_ANALOG2 (0b00000001)
+#define DIP_ISELECT_ISEL_DVI     (0b00000010)
+#define DIP_ISELECT_ISEL_VIDEO   (0b00000011)
+#define DIP_ISELECT_IHSU_FLAG ONEBIT(2) // Input Sync Usage (0: Use HSYNC to perform mode detection, HSOUT from ADC to sample pixel, 1: Use HSYNC only)
+#define DIP_ISELECT_CSC_FLAG ONEBIT(3) // CSC function (0: Disable (RGB -> RGB), 1: Enable (YCbCr -> RGB))
+#define DIP_ISELECT_COMP_FLAG ONEBIT(4) // CSYNC/SOG select (only useful when STYPE = 00) (0: CSYNC, 1: SOG)
+#define DIP_ISELECT_STYPE_MASK (0b01100000) // Input Sync Type
+#define DIP_ISELECT_STYPE_AUTO (0b00000000) // Auto detected
+#define DIP_ISELECT_STYPE_SEPR (0b00100000) // Input is separated HSYNC and VSYNC
+#define DIP_ISELECT_STYPE_COMP (0b01000000) // Input is Composite sync
+#define DIP_ISELECT_STYPE_ISOG (0b01100000) // Input is sync-on-green
+#define DIP_ISELECT_NIS_FLAG ONEBIT(7) // Output lock mode (0: Lock input (input signal exits), 1: Free-run (no input signal))
+
+#define DIP_IPCTRL2 (0x04) // input control register 2?
+#define DIP_IPCTRL2_HWRP_FLAG ONEBIT(0) // Input image Horizontal wrap (0: Disable, 1: Enable)
+#define DIP_IPCTRL2_VWRP_FLAG ONEBIT(1) // Input image Vertical wrap (0: Disable, 1: Enable)
+#define DIP_IPCTRL2_ESLS_FLAG ONEBIT(2) // Early Sample Line Select (0: 8 lines, 1: 16 lines)
+#define DIP_IPCTRL2_VSE_FLAG ONEBIT(3) // Input VSYNC reference edge select (0: From VSYNC leading edge, default value, 1: From VSYNC tailing edge)
+#define DIP_IPCTRL2_HSE_FLAG ONEBIT(4) // Input HSYNC reference edge select (0: From HSYNC leading edge, default value, 1: From HSYNC tailing edge)
+#define DIP_IPCTRL2_IVSD_FLAG ONEBIT(5) // Input VSYNC Delay select (0: Delay 1/4 input HSYNC (recommended), 1: No delay)
+#define DIP_IPCTRL2_DEON_FLAG ONEBIT(6) // DE Only. HSYNC and VSYNC are ignored (0: Disable, 1: Enable)
+#define DIP_IPCTRL2_DHSR_FLAG ONEBIT(7) // Digital Input Horizontal Sample Range (0: Use DE as sample range, only V position can be adjusted, 1: Use SPRHST and SPRHDC as sample range, both H and V position can be adjusted)
+
+#define DIP_LYL (0x0F) // Line Vertical Resolution Conversion control register 2?
+#define DIP_LYL_LYL_MASK (0b00001111) // Lock Y Line
+#define DIP_LYL_LYL_USED0 (0b00000000) // value used in firmware
+#define DIP_LYL_3LVRCEN_FLAG ONEBIT(4) // 3 Line Vertical Resolution Conversion Enable
 
 #define DIP_DEVST (0x10) // Output DE Vertical Start (16bit: 0x10 & 0x11)
 #define DIP_DEHST (0x12) // Output DE Horizontal Start (16bit: 0x12 & 0x13)
@@ -227,6 +296,16 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_OCTRL3_CKSEL_TTL_OUTPUT (0x0)
 #define DIP_OCTRL3_CKSEL_LVDS_OUTPUT (0x1)
 
+#define DIP_PG_SWCH (0x63) // PG switch? (gpio alt mode select?)
+#define DIP_PG_SWCH_P0_FLAG ONEBIT(0) // GPIO_P26/PWM0 Select (0: PWM0, 1: GPIO_P26)
+#define DIP_PG_SWCH_P1_FLAG ONEBIT(1) // GPIO_P15/PWM0 Select (0: PWM0, 1: GPIO_P15)
+#define DIP_PG_SWCH_P2_FLAG ONEBIT(2) // GPIO_P25/PWM1 Select (0: PWM1, 1: GPIO_P25)
+#define DIP_PG_SWCH_P3_FLAG ONEBIT(3) // GPIO_P27/PWM1 Select (0: PWM1, 1: GPIO_P27)
+#define DIP_PG_SWCH_P4_FLAG ONEBIT(4) // GPIO_P24/PWM2 Select (0: PWM2, 1: GPIO_P24)
+#define DIP_PG_SWCH_P5_FLAG ONEBIT(5) // GPIO_P16/PWM2 Select (0: PWM2, 1: GPIO_P16)
+#define DIP_PG_SWCH_P6_FLAG ONEBIT(6) // Must set to '0' for GPIO_P24/PWM2
+#define DIP_PG_SWCH_P7_FLAG ONEBIT(7) // Must set to '0' for GPIO_P27/PWM1
+
 #define DIP_FTAPEN (0x65) // Filtering related register?
 #define DIP_FTAPEN_FFSEL_MASK (0b00000011) // Filter Function Select
 #define DIP_FTAPEN_FFSEL_DISABLE (0b00000000) // disable
@@ -241,6 +320,9 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_sRGB13 (0x67) // Coefficient 13, 1 sign bit, 7 bits
 #define DIP_sRGB21 (0x68) // Coefficient 21, 1 sign bit, 7 bits
 #define DIP_sRGB23 (0x69) // Coefficient 23, 1 sign bit, 7 bits
+
+#define DIP_INTMDS (0x6F) // interlaced mode register?
+// ...
 
 #define DIP_ATGCTRL (0x78) // Auto gain control register?
 #define DIP_ATGCTRL_ATGE_FLAG ONEBIT(0) // Auto Gain Function Enable
@@ -286,6 +368,13 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_MISCFC_VSGR_FLAG ONEBIT(5) // VSYNC glitch removal with line less than 2 (DE only)
 #define DIP_MISCFC_IDHTT_FLAG ONEBIT(6) // DE only mode HTT count by IDCLK
 #define DIP_MISCFC_AFT_FLAG ONEBIT(7) // ATP Filter for Text (4 frames)
+
+#define DIP_PWM_DIV1 (0xC4) // PWM clock Divider for PWM1
+
+#define DIP_PWMEXT (0xC8) // PWM extension?!?
+#define DIP_PWMEXT_PWM0_FLAG ONEBIT(1) // PWM0 bit 8
+#define DIP_PWMEXT_PWM1_FLAG ONEBIT(2) // PWM1 bit 8
+#define DIP_PWMEXT_PWM2_FLAG ONEBIT(3) // PWM2 bit 8
 
 #define DIP_INTCTROL (0xCA) // Interrupt control register?
 #define DIP_INTCTROL_INTT_FLAG ONEBIT(0) // Interrupt Trigger (0: Edge trigger, 1: Level trigger)
@@ -346,6 +435,7 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_LPLL_CTL2_LP_K_DIV1      (0b00011000)
 #define DIP_LPLL_CTL2_LP_TP_FLAG ONEBIT(5) // Output PLL Type (0: LVDS, 1: RSDS/TTL)
 
+#define DIP_LPLL_SET  (0xD5) // Output PLL Set(24bit: 0xD5, 0xD6 & 0xD7)
 #define DIP_LPLL_STEP (0xD8) // Output PLL spread spectrum Step (16bit: 0xD8 & 0xD9)
 #define DIP_LPLL_SPAN (0xDA) // Output PLL spread spectrum Span (16bit: 0xDA & 0xDB)
 
@@ -363,6 +453,9 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_VSTOL_ANG_FLAG ONEBIT(4) // Auto No signal
 #define DIP_VSTOL_ANGF_FLAG ONEBIT(5) // Auto No signal Filter mode
 
+#define DIP_ISOVRD (0xE8) // input signal override register?
+// ...
+
 #define DIP_MDCTRL (0xE9) // mode control register?
 #define DIP_MDCTRL_IFI_FLAG ONEBIT(0) // Interlace Field Invert
 #define DIP_MDCTRL_INTF_FLAG ONEBIT(1) // Interlace Field detect method select (0: Use the HSYNC numbers of a field to judge, 1: Use the relationship of VSYNC and HSYNC to judge)
@@ -374,6 +467,22 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_MDCTRL_RCFCPB_FLAG ONEBIT(7) // Resolution conversion filter Compatible select (0: Compatible with old filter, 1: Use new filter)
 
 #define DIP_DVICKTH (0xEB) // DVI clock detection threshold
+
+#define DIP_COCTRL1 (0xED) // Composite analog control resgister 1?
+#define DIP_COCTRL1_CTA_FLAG ONEBIT(0) // Coast to ADC
+#define DIP_COCTRL1_COVS_FLAG ONEBIT(1) // Coast VSYNC Select (0: Internal VSEP, 1: External VSYNC)
+#define DIP_COCTRL1_EXVS_FLAG ONEBIT(2) // External VSYNC polarity (only used when COVS is 1) (0: Normal, 1: Invert)
+#define DIP_COCTRL1_CSCM_FLAG ONEBIT(3) // Composite SYNC cut mode (0: Disable, 1: Enable)
+#define DIP_COCTRL1_DLYV_FLAG ONEBIT(4) // Analog Delay Line for component analog Video input (0: Delay 1 line, 1: Do not delay)
+#define DIP_COCTRL1_AVIS_FLAG ONEBIT(5) // Analog Video Input Select (0: PC, 1: Component analog video)
+
+#define DIP_COCTRL2 (0xEE) // Composite analog control resgister 2?
+#define DIP_COCTRL2_COST_MASK  (0b11111111) // Front tuning (eg. 00: Coast start from 1 HSYNC leading edge)
+#define DIP_COCTRL2_COST_USED0 (0b00000011) // the value used in firmware
+
+#define DIP_COCTRL3 (0xEF) // Composite analog control resgister 3?
+#define DIP_COCTRL3_COEND_MASK  (0b11111111) // End tuning (eg. 00: Coast end at 1 HSYNC leading edge)
+#define DIP_COCTRL3_COEND_USED0 (0b00000001) // the value used in firmware
 
 #define DIP_PDMD (0xF0) // power down mode register
 #define DIP_PDMD_NORMAL (0b00) // normal
@@ -406,6 +515,13 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_OSCTRL_OCLK_FLAG ONEBIT(3) // Output CLK control (0: Active high, 1: Active low)
 // ...
 
+#define DIP_ISCTRL (0xF3) // Input signal control register ???
+#define DIP_ISCTRL_SCKI_FLAG ONEBIT(0) // Input Sample CLK Invert
+#define DIP_ISCTRL_ISSM_FLAG ONEBIT(2) // Input sync sample mode (0: Normal, 1: Glitch-removal)
+#define DIP_ISCTRL_HSFL_FLAG ONEBIT(3) // Input HSYNC Filter (0: Filter off, 1: Filter on)
+// ...
+#define DIP_ISCTRL_DEGE_FLAG ONEBIT(7) // DE or HSYNC post Glitch removal function Enable
+
 #define DIP_ODRV (0xF5) // Output driver register ???
 #define DIP_ODRV_EVENDRV_MASK (0b00000011) // Output data Even channel Driving current select
 #define DIP_ODRV_EVENDRV_4mA  (0b00000000)
@@ -437,6 +553,16 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 
 #define ADC_CLPACE (0x0A) // Clamp Placement based on ADC clock
 #define ADC_CLDUR (0x0B) // Clamp Duration based on ADC clock
+
+#define ADC_GCTRL (0x0C) // general control register?
+#define ADC_GCTRL_DRBS_FLAG ONEBIT(0) // DVI input Red/Blue swap (DVI features only)
+#define ADC_GCTRL_CSTP_FLAG ONEBIT(1) // Coast Polarity (0: Active low, 1: Active high)
+#define ADC_GCTRL_WDIS_FLAG ONEBIT(2) // Disable watchdog timer (1: Disable PLL watchdog timer)
+#define ADC_GCTRL_CCDIS_FLAG ONEBIT(3) // Disable PLL watchdog timer (1: Disable clamp during active coast)
+#define ADC_GCTRL_CLPE_FLAG ONEBIT(4) // Clamp reference Edge (0: Trailing edge of HSYNC, 1: Leading edge of HSYNC)
+#define ADC_GCTRL_HSLE_FLAG ONEBIT(5) // HS Lock Edge. Determines which edge of HSYNC the ADC PLL will lock to, assuming HSP is set correctly (0: Leading edge of HSYNC, 1: Trailing edge of HSYNC)
+#define ADC_GCTRL_ECLK_FLAG ONEBIT(6) // External Clock (0: ADC clock from internal ADC PLL, 1: ADC clock from external clock)
+#define ADC_GCTRL_HSP_FLAG ONEBIT(7) // Input HSYNC Polarity (0: Active low, 1: Active high)
 
 #define ADC_FCOEF (0x0E) // PLL loop filter control
 
@@ -510,8 +636,8 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define ADC_MISC_MCUPLL_CLK_SEL_x2   (0b00001000)
 #define ADC_MISC_MCUPLL_CLK_SEL_x3   (0b00001100)
 #define ADC_MISC_SPI_FRD_EN_FLAG ONEBIT(4) // SPI Fast Read Enable
-#define ADC_MISC_MCUPLL_CLK_SEL_MASK  (0b11100000) // SPI CSZ high Period+1 (Unit: crystal clock)
-#define ADC_MISC_MCUPLL_CLK_SEL_USED0 (0b00100000) // used in firmware
+#define ADC_MISC_MCUPLL_SPI_CSZ_PRD_MASK  (0b11100000) // SPI CSZ high Period+1 (Unit: crystal clock)
+#define ADC_MISC_MCUPLL_SPI_CSZ_PRD_USED0 (0b00100000) // used in firmware
 
 #define ADC_GPIO_I_SEL (0x68) // GPIO_P07/GPIO_P06 current Select
 
@@ -536,6 +662,38 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 
 #define TCON_UNKNOWN_REGISTER (0x77) // it is used in init sequance but i  have  no idea what that does
 
+
+#define MWE_SPPCTRL (0x3B) // window peaking control?
+#define MWE_SPPCTRL_MWEPEN_FLAG ONEBIT(0) // MWE window Peaking Function Enable
+#define MWE_SPPCTRL_MWEYEN_FLAG ONEBIT(1) // MWE window Y Peaking Enable
+#define MWE_SPPCTRL_MWECEN_FLAG ONEBIT(2) // MWE window C Peaking Enable
+
+#define MWE_SCORING (0x3C) // window Coring Threshold?
+#define MWE_SCORING_SCTH1_MASK  (0b00001111) // MWE window Coring Threshold
+#define MWE_SCORING_SCTH1_USED0 (0b00000100) // used in firmware
+#define MWE_SCORING_SCTH2_MASK  (0b11110000) // MWE window Coring Threshold
+#define MWE_SCORING_SCTH2_USED0 (0b01000000) // used in firmware
+
+#define MWE_MWECPK (0x3D) // window C peaking step / coefficent
+#define MWE_MWECPK_CPK_COEF_MASK  (0b00011111) // MWE window C Peaking Coefficient
+#define MWE_MWECPK_CPK_COEF_USED0 (0b00010000) // used in firmware
+#define MWE_MWECPK_CPK_STP_MASK   (0b11000000) // MWE window C Peaking Step
+#define MWE_MWECPK_CPK_STP_USED0  (0b10000000) // used in firmware
+
+#define MWE_MWEYPK (0x3F) // window Y peaking step / coefficent
+#define MWE_MWEYPK_YPK_COEF_MASK  (0b00011111) // MWE window Y Peaking Coefficient
+#define MWE_MWEYPK_YPK_COEF_USED0 (0b00001011) // used in firmware
+#define MWE_MWEYPK_YPK_STP_MASK   (0b11000000) // MWE window Y Peaking Step
+#define MWE_MWEYPK_YPK_STP_USED0  (0b00000000) // used in firmware
+
+#define MWE_UNKNOWN_INIT_RELATED_REGISTER0 (0xC6) // i have no idea what that is
+
+#define MWE_UNKNOWN_INIT_RELATED_REGISTER1 (0x71) // i have no idea what that is
+#define MWE_UNKNOWN_INIT_RELATED_REGISTER2 (0x72) // i have no idea what that is
+#define MWE_UNKNOWN_INIT_RELATED_REGISTER3 (0x73) // i have no idea what that is
+#define MWE_UNKNOWN_INIT_RELATED_REGISTER4 (0x74) // i have no idea what that is
+
 __xdata __at(0x0000) volatile uint8_t XDATA[0xFFFF];
+__xdata __at(0x0400) volatile uint8_t EXTERNAL_MEM[0x400]; // i confirmed this is 1kb external memory that included in the TSUM1PFR SoC (idk how much other SoC's have)
 
 #endif

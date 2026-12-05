@@ -1,8 +1,9 @@
 #include <unknown/util.h>
 #include <variables.h>
 #include <timer/timer.h>
+#include <registers.h>
 
-void _UNKNOWN0_MCU_register_clear(void)
+void _SPI_FLASH_RELATED_MCU_register_clear(void)
 {
     volatile __xdata uint8_t *reg = &XDATA[MCU_REGISTER_BASE_ADDRESS + 0x40];
 
@@ -11,8 +12,8 @@ void _UNKNOWN0_MCU_register_clear(void)
     }
 }
 
-uint16_t _UNKNOWN0_MCU_register_something(uint32_t val){
-    _UNKNOWN0_MCU_register_clear();
+uint16_t _SPI_FLASH_RELATED_MCU_register_something(uint32_t val){
+    _SPI_FLASH_RELATED_MCU_register_clear();
 
     XDATA[MCU_REGISTER_BASE_ADDRESS + 0x40] = 0xAB;
     XDATA[MCU_REGISTER_BASE_ADDRESS + 0x41] = ((val >> 16) & 0xFF);
@@ -35,4 +36,43 @@ uint16_t _UNKNOWN0_MCU_register_something(uint32_t val){
     uint8_t result_high = XDATA[MCU_REGISTER_BASE_ADDRESS + 0x4D];
 
     return ((uint16_t)result_high << 8) | result_low;
+}
+
+void set_green_led(char state){
+    if(state){
+        P06 = 1;
+    }else{
+        P06 = 0;
+    }
+}
+
+void set_orange_led(char state){
+    if(state){
+        P07 = 1;
+    }else{
+        P07 = 0;
+    }
+}
+
+char power_key_status(){
+    return P17;
+}
+
+void fault_wait_inf(void){
+    set_green_led(false);
+    while (true)
+    {
+        set_orange_led(true);
+        delay_ms(250);
+        set_orange_led(false);
+        delay_ms(250);
+        set_orange_led(true);
+        delay_ms(250);
+        set_orange_led(false);
+        delay_ms(250);
+        set_orange_led(true);
+        delay_ms(250);
+        set_orange_led(false);
+        delay_ms(500);
+    }
 }

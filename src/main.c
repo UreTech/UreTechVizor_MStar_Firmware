@@ -7,6 +7,7 @@
 #include <registers.h>
 #include <init/init.h>
 #include <variables.h>
+#include <unknown/util.h>
 #include <timer/timer.h>
 
 // boot init for SoC
@@ -160,9 +161,15 @@ void main(void)
     software_reset_external_devices();
     uint8_t result_low_mcu = do_something_in_MCU();
     wait_int0(200);
+    init_external_devices();
+
+    set_green_led(false);
+    set_orange_led(true);
     
-    for (;;) {
-        reg_write(0x1, 0x0);
+    while (true){
+        // main loop
         // ...
     }
+
+    fault_wait_inf(); // for indicating program reached main end
 }
