@@ -6,6 +6,7 @@
 #define ONEBIT(x) (uint8_t)(0x1 << (x))
 #define true (1)
 #define false (0)
+#define NULL (0)
 
 #define MAKE_REG(reg_addr) (*(volatile __xdata unsigned char *)(reg_addr))
 
@@ -289,12 +290,23 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_OCTRL2_BLSK ONEBIT(4) // Black Screen (screen off)
 #define DIP_OCTRL2_WHTS ONEBIT(5) // White Screen (screen off)
 #define DIP_OCTRL2_DOT ONEBIT(6) // Differential Output Type (0: LVDS/RSDS, 1: Reduced-swing LVDS/increased-swing RSDS)
-#define DIP_OCTRL2_TCOP ONEBIT(7) // TCON Control Pin port select (only used when )BN=1, 6-bit output)
+#define DIP_OCTRL2_TCOP ONEBIT(7) // TCON Control Pin port select (only used when BN=1, 6-bit output)
 
 #define DIP_OCTRL3 (0x44) // Output control register 3???
 #define DIP_OCTRL3_CKSEL_MASK (0b11111)
 #define DIP_OCTRL3_CKSEL_TTL_OUTPUT (0x0)
 #define DIP_OCTRL3_CKSEL_LVDS_OUTPUT (0x1)
+
+#define DIP_RDCRH_L (0x50) // Horizontal resolution down-conversion ratio (4 bits integer, 19 bits fraction)
+#define DIP_RDCRH_M (0x51) // Horizontal resolution down-conversion ratio
+#define DIP_RDCRH_H (0x52) // Horizontal resolution down-conversion ratio / enable
+#define DIP_RDCRH_H_RDCENH_FLAG ONEBIT(7) // Horizontal Resolution Down-conversion Enable. (don’t support horizontal resolution up-conversion)
+
+#define DIP_RCRV_L (0x53) // Vertical Resolution conversion ratio (2 bits integer, 20 bits fraction)
+#define DIP_RCRV_M (0x54) // Vertical Resolution conversion ratio
+#define DIP_RCRV_H (0x55) // Vertical Resolution conversion ratio / enable
+#define DIP_RCRV_H_VFMD_FLAG ONEBIT(6) // Vertical Resolution conversion Factor Mode (0: N-1/M-1 for vertical resolution conversion factor, 1: N/M for vertical resolution conversion factor)
+#define DIP_RCRV_H_RDCENV_FLAG ONEBIT(7) // Vertical Resolution Conversion Enable
 
 #define DIP_PG_SWCH (0x63) // PG switch? (gpio alt mode select?)
 #define DIP_PG_SWCH_P0_FLAG ONEBIT(0) // GPIO_P26/PWM0 Select (0: PWM0, 1: GPIO_P26)
@@ -439,7 +451,19 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_LPLL_STEP (0xD8) // Output PLL spread spectrum Step (16bit: 0xD8 & 0xD9)
 #define DIP_LPLL_SPAN (0xDA) // Output PLL spread spectrum Span (16bit: 0xDA & 0xDB)
 
-#define DIP_HSPRD_HIGH_BYTE (0xE5) // Input HSYNC period Detect Mode??? (NOTE: I THINK THIS REGISTER IS NOT DOING THAT IN TSUM1PFR)
+#define DIP_STATUS2 (0xE1) // Input status register 2?
+#define DIP_STATUS2_IVSP_FLAG ONEBIT(0)  // Incoming input VSYNC polarity detecting result by this chip (0: Active low, 1: Active high)
+#define DIP_STATUS2_IHSP_FLAG ONEBIT(1)  // Incoming input HSYNC polarity detecting result by this chip (0: Active low, 1: Active high)
+#define DIP_STATUS2_INTF_FLAG ONEBIT(2)  // Input odd/even field detecting result by this chip (0: Even, 1: Odd)
+#define DIP_STATUS2_INTM_FLAG ONEBIT(3)  // Interlace / Non-interlace detecting result by this chip (0: Non-interlace, 1: Interlace)
+#define DIP_STATUS2_SOGD_FLAG ONEBIT(4)  // Sync-On-Green Detected status (0: Input is not SOG, 1: Input is detected as SOG)
+#define DIP_STATUS2_CSD_FLAG ONEBIT(5)   // Composite Sync Detected status (0: Input is not composite sync, 1: Input is detected as composite sync)
+#define DIP_STATUS2_HSACT_FLAG ONEBIT(6) // Input HSYNC Active (0: Not detected, 1: Detected)
+#define DIP_STATUS2_VSACT_FLAG ONEBIT(7) // Input VSYNC Active (0: Not detected, 1: Detected)
+
+#define DIP_VTOTAL (0xE2) // Input Vertical Total, count by HSYNC (16bit: 0xE2 & 0xE3)
+#define DIP_HSPRD (0xE4) // Input HSYNC period Detect Mode (16bit: 0xE4 & 0xE5)
+#define DIP_HSPRD_HIGH_BYTE (0xE5) // Input HSYNC period Detect Mode high byte
 
 #define DIP_HSTOL (0xE6) // HSYNC Tolerance?
 #define DIP_HSTOL_HSTOL_MASK  (0b00111111) // 5: Default value
@@ -452,6 +476,8 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 #define DIP_VSTOL_VSTOL_USED1 (0b00000001) // used in firmware
 #define DIP_VSTOL_ANG_FLAG ONEBIT(4) // Auto No signal
 #define DIP_VSTOL_ANGF_FLAG ONEBIT(5) // Auto No signal Filter mode
+
+#define DIP_DVICKD (0xEA) // input signal override register?
 
 #define DIP_ISOVRD (0xE8) // input signal override register?
 // ...
@@ -522,6 +548,15 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 // ...
 #define DIP_ISCTRL_DEGE_FLAG ONEBIT(7) // DE or HSYNC post Glitch removal function Enable
 
+#define DIP_TRISTATE (0xF4) // tri-state control register ??? (0: Normal, 1: Tri-state)
+#define DIP_TRISTATE_OCLK_FLAG ONEBIT(0) // OCLK pin control
+#define DIP_TRISTATE_ODE_FLAG ONEBIT(1) // ODE pin control
+#define DIP_TRISTATE_OHS_FLAG ONEBIT(2) // OHSYNC pin control
+#define DIP_TRISTATE_OVS_FLAG ONEBIT(3) // OVSYNC pin control
+#define DIP_TRISTATE_OODB_FLAG ONEBIT(4) // Output Odd Data Bus pin control
+#define DIP_TRISTATE_OEDB_FLAG ONEBIT(5) // Output Even Data Bus pin control
+#define DIP_TRISTATE_TCS_FLAG ONEBIT(6) // HSYNC/VSYNC Control Signal pin tri-state control (TCON feature only)
+
 #define DIP_ODRV (0xF5) // Output driver register ???
 #define DIP_ODRV_EVENDRV_MASK (0b00000011) // Output data Even channel Driving current select
 #define DIP_ODRV_EVENDRV_4mA  (0b00000000)
@@ -550,6 +585,9 @@ __xdata __at(0x0400) volatile uint8_t EXT_MEM[1024];
 
 #define DIP_UNKNOWN_INIT_SAVED_REGISTER (0xFD) // this register is saved to xdata[0x409] in the DIP init
 
+
+#define ADC_PLLDIVM (0x02) // PLL Divider ratio
+#define ADC_PLLDIVL (0x03) // PLL Divider ratio
 
 #define ADC_CLPACE (0x0A) // Clamp Placement based on ADC clock
 #define ADC_CLDUR (0x0B) // Clamp Duration based on ADC clock

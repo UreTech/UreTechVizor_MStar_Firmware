@@ -173,14 +173,13 @@ uint16_t do_something_in_MCU(void){
     }
 
     P2 &= ~ONEBIT(7);
-    return;
+    return 0;
 }
 
 void init_ADC(void){
     SWITCH_ADC_BK();
 
     // idk what that does
-    // but it look like a some sort of security check or something?
     uint8_t read_unknown_reg = reg_read(ADC_UNKNOWN_INIT_RELATED_REGISTER8);
     reg_write(ADC_UNKNOWN_INIT_RELATED_REGISTER8, read_unknown_reg | 0x80);
 
@@ -273,7 +272,7 @@ void init_MASTER_PLL(void){
     pll_ctrl2_power_down_routine();
     reg_write16(DIP_VDTOT, 939); // this is little weird number
     reg_write16(DIP_HDTOT, 1839); // this is little weird number
-    EVENT_FLAGS |= EVENT_PLL_FLAG;
+    EVENT_FLAGS |= EVENT_DVI_FLAG;
 }
 
 // a input init with DIP_ISELECT value

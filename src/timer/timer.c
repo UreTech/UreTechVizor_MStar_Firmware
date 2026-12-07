@@ -27,3 +27,7 @@ void wait_int0(uint16_t ms)
         }
     }
 }
+
+uint32_t now(void){
+    return *((uint32_t*)(&XDATA[0x040B]));
+}
